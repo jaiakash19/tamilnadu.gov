@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CyberPatrol AI</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:0;background:#f4f6f8;color:#17212b}
+header{background:#102a43;color:#fff;padding:14px 20px}main{padding:16px 20px}
+.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.wrap{overflow-x:auto;background:#fff;border:1px solid #d9e0e7}
+table{border-collapse:collapse;width:100%}th,td{padding:8px;border-bottom:1px solid #e6ebf0;text-align:left;vertical-align:top}
+.Critical{color:#a30000;font-weight:700}.High{color:#c24e00;font-weight:700}.Medium{color:#8a6500}
+#detail{background:#fff;border:1px solid #d9e0e7;padding:16px;margin-top:16px}img{max-width:100%;border:1px solid #ccc}
+input,select,textarea,button{font:inherit;padding:6px}
+</style>
+<header><b>CyberPatrol AI</b> &middot; decision support only; an officer must verify every result</header>
+<main>
+<div class="bar"><label>Complaints file (CSV/XLSX) <input type="file" id="file" accept=".csv,.xlsx"></label>
+<a href="/api/export.csv">Export CSV</a><a href="/api/export.xlsx">Export XLSX</a><span id="msg"></span></div>
+<div class="wrap"><table><thead><tr><th>Domain</th><th>Complaint</th><th>Suggested category</th><th>Risk</th><th>Blacklist</th><th>Evidence</th><th>Verification</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<section id="detail" hidden></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// Text is always set with textContent: complaint and website content is untrusted.
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), {textContent: text ?? ''}, props);
+let records = [], open = null;
+async function api(path, options) {
+  const r = await fetch(path, options), body = await r.json();
+  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Request failed: check the fields');
+  return body;
+}
+const post = (path, data) => api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+async function load() {
+  records = await api('/api/websites');
+  $('rows').replaceChildren(...records.map(r => {
+    const tr = el('tr');
+    [r.domain, r.complaint_id, r.category, `${r.risk_level} ${r.risk_percent}%`, r.blacklist_status, r.evidence_outcome, r.human_verification]
+      .forEach((v, i) => tr.append(el('td', v, i === 3 ? {className: r.risk_level} : {})));
+    const td = el('td'); td.append(el('button', 'Open', {onclick: () => show(r)})); tr.append(td);
+    return tr;
+  }));
+  if (open) { const r = records.find(x => x.row_id === open.row_id && x.domain === open.domain); if (r) show(r); }
+}
+function show(r) {
+  open = r;
+  const box = $('detail'); box.hidden = false;
+  const query = `complaint_id=${r.row_id}&domain=${encodeURIComponent(r.domain)}`;
+  box.replaceChildren(el('h2', r.domain), el('p', `${r.url} | weighted flags: ${r.flag_count} | payment risk ${r.payment_risk_percent}%`));
+  const list = el('ul'); r.red_flags.split('; ').filter(Boolean).forEach(f => list.append(el('li', f))); box.append(list);
+  const cap = el('button', 'Capture evidence (visits the site)');
+  cap.onclick = async () => { cap.disabled = true; try { await post('/api/capture', {complaint_id:r.row_id, domain:r.domain}); await load(); } catch (e) { $('msg').textContent = e.message; cap.disabled = false; } };
+  box.append(cap);
+  if (r.screenshot) box.append(el('p', 'SHA-256: ' + r.evidence_sha256), el('img', '', {src:'/api/screenshot?' + query, alt:'Captured page'}));
+  const decision = el('select'); ['Confirmed','Rejected','Requires Further Examination','Benign/False Positive'].forEach(v => decision.append(el('option', v)));
+  const category = el('input', '', {value:r.category, size:45}), officer = el('input', '', {placeholder:'Officer name'}), remarks = el('input', '', {placeholder:'Remarks', size:40});
+  const save = el('button', 'Save review');
+  save.onclick = async () => { try { await post('/api/reviews', {complaint_id:r.row_id, domain:r.domain, decision:decision.value, category:category.value, officer:officer.value, remarks:remarks.value}); $('msg').textContent = 'Review saved'; await load(); } catch (e) { $('msg').textContent = e.message; } };
+  const bar = el('div', '', {className:'bar'}); bar.append(decision, category, officer, remarks, save);
+  box.append(el('h3', 'Officer review'), bar);
+  if (r.human_verification === 'Confirmed') box.append(el('a', 'Download draft notice (DOCX)', {href:'/api/notice?' + query}));
+}
+$('file').onchange = async () => {
+  const data = new FormData(); data.append('file', $('file').files[0]);
+  try { const r = await api('/api/ingest', {method:'POST', body:data}); $('msg').textContent = `${r.accepted} added, ${r.duplicates} duplicates, ${r.skipped} skipped`; await load(); }
+  catch (e) { $('msg').textContent = e.message; }
+  $('file').value = '';
+};
+load();
+</script>

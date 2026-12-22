@@ -13,15 +13,42 @@ Active hackathon MVP development. The application uses synthetic data by default
 - Evidence files are timestamped and SHA-256 hashed.
 - Intelligence sources and scoring rules are configurable locally.
 
-## Planned structure
+## Run it
 
-- `backend/` - FastAPI service, SQLite database, extraction and risk engine.
-- `frontend/` - local analyst dashboard.
-- `sample-data/` - synthetic complaint and intelligence records for the demo.
-- `docs/` - architecture, setup, and deployment notes.
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r backend/requirements.txt
+playwright install chromium
+uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
 
-## Development milestones
+Open http://127.0.0.1:8000 and upload `sample-data/complaints-demo.csv`. The demo domains are invented, so capture records a DNS failure.
+Scoring weights, levels and category keywords are in `config/rules.json`.
 
-1. Complaint ingestion, indicator extraction, local correlation.
-2. Passive website evidence capture and enrichment.
-3. Risk assessment, officer verification, reports, and demo packaging.
+Tests: `pip install pytest httpx && python -m pytest tests`
+
+## Status against the hackathon requirement
+
+| Item | State |
+| --- | --- |
+| (a) CSV/XLSX ingestion | Done |
+| (b) Indicator extraction | Rules only; local LLM/NLP not started |
+| (c) Correlation | Exact, subdomain, TLD, look-alike, repeats. No screen for managing the intelligence list |
+| (d), (n) Evidence capture | Screenshot, hash, redirects, status, text, sensitive fields, UPI IDs. HTML and QR images not saved |
+| (e) Domain intelligence (WHOIS, DNS, TLS, ASN) | Not started |
+| (f) Blacklist | Local table only |
+| (g), (h) Payment analysis and score | Basic keyword rules; few of the 16 red flags |
+| (i), (j) Risk profile and score | Configurable rules; subset of parameters |
+| (k) Classification | Keyword rules, no AI confidence score |
+| (l) Human verification | Accept, reject, modify, remarks. No login; officer name is typed |
+| (m) Infrastructure correlation | Not started |
+| (o) Draft notice | DOCX only, generic wording; PDF not done |
+| (p) Monitoring and alerts | Not started |
+| CSV/XLSX export | Done; some section C columns missing |
+
+## Limits
+
+- No authentication: run only on the analyst's own machine.
+- Capture contacts the suspect site from your network address. Use an isolated, approved connection.
+- Cross-site scripts load during capture. Only GET/HEAD are allowed for plain HTTP and page requests, and non-public addresses are refused.

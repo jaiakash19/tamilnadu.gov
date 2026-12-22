@@ -16,6 +16,7 @@ def connection():
     DATA_DIR.mkdir(exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
     try:
         yield conn
         conn.commit()
@@ -27,7 +28,6 @@ def initialize() -> None:
     with connection() as conn:
         conn.executescript(
             """
-            PRAGMA foreign_keys = ON;
             CREATE TABLE IF NOT EXISTS complaints (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               source_complaint_id TEXT NOT NULL,
@@ -54,6 +54,23 @@ def initialize() -> None:
               reason TEXT NOT NULL,
               created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
               UNIQUE(kind, normalized, source)
+            );
+            CREATE TABLE IF NOT EXISTS evidence (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              domain TEXT NOT NULL,
+              record TEXT NOT NULL,
+              created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS reviews (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              complaint_id INTEGER NOT NULL REFERENCES complaints(id),
+              domain TEXT NOT NULL,
+              decision TEXT NOT NULL,
+              category TEXT NOT NULL,
+              officer TEXT NOT NULL,
+              remarks TEXT NOT NULL DEFAULT '',
+              evidence_id INTEGER REFERENCES evidence(id),
+              created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
             """
         )

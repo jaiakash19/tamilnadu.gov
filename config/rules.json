@@ -1,0 +1,41 @@
+{
+  "levels": {"Critical": 70, "High": 45, "Medium": 20, "Low": 0},
+  "flags": {
+    "blacklisted": {"group": "intelligence", "weight": 30, "label": "Exact match with a blacklisted entry"},
+    "reported": {"group": "intelligence", "weight": 15, "label": "Previously reported, monitored or repeated in complaints"},
+    "look_alike": {"group": "domain", "weight": 15, "label": "Resembles a listed domain"},
+    "risky_tld": {"group": "domain", "weight": 5, "label": "Domain ending often seen in abuse"},
+    "no_https": {"group": "domain", "weight": 10, "label": "Page served without HTTPS"},
+    "cross_domain_redirect": {"group": "content", "weight": 10, "label": "Redirects to a different domain"},
+    "credential_form": {"group": "content", "weight": 15, "label": "Page asks for a password, OTP or card details"},
+    "unrealistic_offer": {"group": "content", "weight": 15, "label": "Unrealistic returns or offers"},
+    "urgency": {"group": "content", "weight": 5, "label": "Urgent pressure language"},
+    "upi_on_page": {"group": "payment", "weight": 10, "label": "UPI ID shown on the page"},
+    "multiple_upi": {"group": "payment", "weight": 10, "label": "More than one UPI ID on the page"},
+    "crypto_or_giftcard": {"group": "payment", "weight": 20, "label": "Asks for cryptocurrency or gift cards"}
+  },
+  "risky_tlds": ["top", "xyz", "shop", "online", "click", "icu"],
+  "patterns": {
+    "unrealistic_offer": "guaranteed (returns|profit|income)|double your (money|investment)|\\d{2,}% (daily|weekly|monthly)|(9\\d)% off",
+    "urgency": "act now|within 24 hours|account (will be )?(blocked|suspended)|limited time|immediately",
+    "crypto_or_giftcard": "\\b(bitcoin|usdt|crypto wallet|gift ?cards?)\\b"
+  },
+  "payment_modes": {
+    "UPI": "\\bupi\\b|[a-z0-9._-]+@(ybl|paytm|okaxis|oksbi|okicici|okhdfcbank|upi|ibl|axl)\\b",
+    "Bank transfer": "\\b(imps|neft|rtgs|ifsc|account number)\\b",
+    "Card": "\\b(credit|debit) card\\b|\\bcvv\\b",
+    "Net banking": "net ?banking",
+    "Wallet": "\\b(wallet|paytm|phonepe)\\b",
+    "Crypto": "\\b(bitcoin|usdt|crypto)\\b",
+    "Gift card": "gift ?cards?|voucher"
+  },
+  "categories": {
+    "Fake investment/trading website": "invest|trading|profit|returns|stock|forex",
+    "Fake banking/financial website": "kyc|bank|net ?banking|debit card",
+    "Fake loan website": "\\bloan\\b",
+    "Fake job/recruitment website": "\\bjob\\b|recruit|work from home",
+    "Fake e-commerce/shopping website": "shopping|\\bsale\\b|discount|order|delivery",
+    "Fake customer-care/support website": "customer care|helpline|refund",
+    "Gambling/betting-related website": "betting|casino|\\bbet\\b"
+  }
+}
