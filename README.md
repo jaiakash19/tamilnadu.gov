@@ -1,54 +1,44 @@
-# CyberPatrol AI
+# Agentic AI for Cyber Patrolling & Digital Intelligence
 
-Local-first analyst decision-support platform for cyber patrolling and digital intelligence.
+Fully local, human-in-the-loop platform that turns daily NCRP complaint data into enriched, evidence-backed website intelligence.
 
-## Status
-
-Active hackathon MVP development. The application uses synthetic data by default and is not approved for live NCRP data or enforcement use.
-
-## Safety boundaries
-
-- Passive public-web inspection only: never submit credentials, OTPs, forms, or payments.
-- AI recommendations are decision support, not findings. Officer verification is required before an action or notice.
-- Evidence files are timestamped and SHA-256 hashed.
-- Intelligence sources and scoring rules are configurable locally.
-
-## Run it
-
+## Setup
 ```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r backend/requirements.txt
+pip install -r requirements.txt
 playwright install chromium
-uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+# optional local LLM:  ollama pull llama3.1:8b   (set llm.model in config.json; works without it)
+streamlit run ui.py            # analyst console (first run creates the admin account)
+python main.py run sample/ncrp_sample.csv --no-llm     # CLI batch run
+python main.py export out.xlsx
+python main.py monitor          # schedule via cron / Task Scheduler
+python -m unittest tests.test_core
 ```
+Optional env: `EVIDENCE_HMAC_KEY` (tamper-evident evidence manifest), `ST_API_KEY` (authorised historical-DNS source).
 
-Open http://127.0.0.1:8000 and upload `sample-data/complaints-demo.csv`. The demo domains are invented, so capture records a DNS failure.
-Scoring weights, levels and category keywords are in `config/rules.json`.
+## Requirement coverage (PDF section -> module)
+| PDF | Module |
+|---|---|
+| (a) ingest XLSX/CSV, Crime Additional Info + suspect fields | `app/pipeline.py` (`ingest`) |
+| (b) indicator extraction: regex + NLP context + local LLM | `app/extract.py`, `app/llm.py` |
+| (c) correlation, look-alike/TLD/typo, status New/Reported/Blacklisted/Monitoring/Actioned/Whitelisted | `app/correlate.py` |
+| (d) controlled browser, screenshot, final URL, status, redirects, SHA-256, text, page elements, failure reasons; GET-only, no submissions | `app/webcheck.py` |
+| (e) WHOIS, DNS, NS, MX, IP, ASN, hosting, CDN, SSL, history (authorised source) | `app/domainintel.py` |
+| (f) Confirmed Blacklisted / Reported / Suspected / Not Found / Unknown, source, reliability | `app/blacklist.py` |
+| (g)(h) payment modes, 16 red flags, weighted Payment Risk %, output table | `app/payment.py` |
+| (i)(j) website risk profile, weighted score, flag counts, level | `app/risk.py` |
+| (k) website/fraud type recommendation with confidence | `app/classify.py` |
+| (l) accept/reject/modify/further-exam/false-positive + remarks | `ui.py` tab 3 |
+| (m) infrastructure correlation | `app/infra.py` |
+| (n) evidence preservation + integrity | `app/webcheck.py` (`_save`, `verify_evidence`, manifest, HMAC) |
+| (o) Section 79(3)(b) draft notices DOCX/PDF, blocked until human-confirmed | `app/notice.py` |
+| (p) periodic monitoring, change alerts, CSV/XLSX export | `app/monitor.py`, `app/export.py` |
+| Section C output record | `app/export.py` |
+| Section D conditions: local, configurable, extensible, access control, audit | `config.json`, `app/auth.py`, `audit` table |
 
-Tests: `pip install pytest httpx && python -m pytest tests`
+## Extending without code changes (`config.json`)
+Edit weights/thresholds/risk levels, add fraud categories & keywords, brands, gateways, authorised/unauthorised gateway lists, blacklist sources, notice templates, and add regex `custom_flags`.
 
-## Status against the hackathon requirement
-
-| Item | State |
-| --- | --- |
-| (a) CSV/XLSX ingestion | Done |
-| (b) Indicator extraction | Rules only; local LLM/NLP not started |
-| (c) Correlation | Exact, subdomain, TLD, look-alike, repeats. No screen for managing the intelligence list |
-| (d), (n) Evidence capture | Screenshot, hash, redirects, status, text, sensitive fields, UPI IDs. HTML and QR images not saved |
-| (e) Domain intelligence (WHOIS, DNS, TLS, ASN) | Not started |
-| (f) Blacklist | Local table only |
-| (g), (h) Payment analysis and score | Basic keyword rules; few of the 16 red flags |
-| (i), (j) Risk profile and score | Configurable rules; subset of parameters |
-| (k) Classification | Keyword rules, no AI confidence score |
-| (l) Human verification | Accept, reject, modify, remarks. No login; officer name is typed |
-| (m) Infrastructure correlation | Not started |
-| (o) Draft notice | DOCX only, generic wording; PDF not done |
-| (p) Monitoring and alerts | Not started |
-| CSV/XLSX export | Done; some section C columns missing |
-
-## Limits
-
-- No authentication: run only on the analyst's own machine.
-- Capture contacts the suspect site from your network address. Use an isolated, approved connection.
-- Cross-site scripts load during capture. Only GET/HEAD are allowed for plain HTTP and page requests, and non-public addresses are refused.
+## Notes
+* AI output is decision-support only; notices require `Confirmed` human status.
+* Notice template wording is a draft; have Cyber Crime Wing legal staff vet it.
+* Load the RBI-authorised payment aggregator list into `authorised_gateways` to make the illegal-gateway indicator meaningful.
