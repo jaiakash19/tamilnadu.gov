@@ -44,7 +44,7 @@ function show(r) {
   open = r;
   const box = $('detail'); box.hidden = false;
   const query = `complaint_id=${r.row_id}&domain=${encodeURIComponent(r.domain)}`;
-  box.replaceChildren(el('h2', r.domain), el('p', `${r.url} | weighted flags: ${r.flag_count} | payment risk ${r.payment_risk_percent}%`));
+  box.replaceChildren(el('h2', r.domain), el('p', `${r.url} | weighted flags: ${r.flag_count} | payment risk ${r.payment_risk_percent === null ? 'not assessed (page not read)' : r.payment_risk_percent + '%'}`));
   const list = el('ul'); r.red_flags.split('; ').filter(Boolean).forEach(f => list.append(el('li', f))); box.append(list);
   const cap = el('button', 'Capture evidence (visits the site)');
   cap.onclick = async () => { cap.disabled = true; try { await post('/api/capture', {complaint_id:r.row_id, domain:r.domain}); await load(); } catch (e) { $('msg').textContent = e.message; cap.disabled = false; } };

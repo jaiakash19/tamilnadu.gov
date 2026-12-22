@@ -74,7 +74,7 @@ def assess(domain: str, narrative: str, correlations: list[dict], evidence: dict
         "weighted_score": sum(applicable[k]["weight"] for k in reasons),
         "risk_percent": score,
         "risk_level": level,
-        "payment_risk_percent": percent([k for k, v in applicable.items() if v["group"] == "payment"]),
+        "payment_risk_percent": percent([k for k, v in applicable.items() if v["group"] == "payment"]) if page else None,
         "payment_modes": [n for n, p in rules["payment_modes"].items() if re.search(p, text, re.I)],
         "category": best if hits[best] else "Suspicious website - category undetermined",
         "category_basis": "keyword rules (no AI model used)",
