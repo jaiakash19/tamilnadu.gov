@@ -1,20 +1,5 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# Runtime data and evidence
 data/
-evidence/
-*.db
-
-# Environment and editors
+__pycache__/
+*.pyc
 .env
-.env.*
-.vscode/
-.idea/
-
-# Node
-node_modules/
-dist/
+*.db
