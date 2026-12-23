@@ -16,7 +16,7 @@ from openpyxl import load_workbook
 from pydantic import BaseModel, Field
 
 from . import capture as evidence_capture
-from . import reports, risk
+from . import domainintel, reports, risk
 from .correlation import correlate
 from .database import connection, initialize
 from .extractor import extract_indicators, host_of
@@ -142,6 +142,12 @@ def _latest_evidence(domain: str) -> tuple[int | None, dict | None]:
     return (row["id"], json.loads(row["record"])) if row else (None, None)
 
 
+def _latest_intel(domain: str) -> dict | None:
+    with connection() as conn:
+        row = conn.execute("SELECT record FROM domain_intel WHERE domain = ? ORDER BY id DESC LIMIT 1", (domain,)).fetchone()
+    return json.loads(row["record"]) if row else None
+
+
 def _websites() -> list[dict]:
     """One consolidated record per (complaint, domain)."""
     records = []
@@ -150,7 +156,8 @@ def _websites() -> list[dict]:
             domain = item["normalized"]
             urls = [i["normalized"] for i in complaint["indicators"] if i["kind"] == "url" and host_of(i["normalized"]) == domain]
             evidence_id, evidence = _latest_evidence(domain)
-            result = risk.assess(domain, complaint["additional_information"], complaint["correlations"], evidence)
+            intel = _latest_intel(domain)
+            result = risk.assess(domain, complaint["additional_information"], complaint["correlations"], evidence, intel)
             with connection() as conn:
                 review = conn.execute("SELECT * FROM reviews WHERE complaint_id = ? AND domain = ? ORDER BY id DESC LIMIT 1",
                                       (complaint["id"], domain)).fetchone()
@@ -170,6 +177,8 @@ def _websites() -> list[dict]:
                 "risk_level": result["risk_level"], "evidence_id": evidence_id, "evidence_outcome": (evidence or {}).get("outcome", "not captured"),
                 "evidence_sha256": (evidence or {}).get("sha256"), "captured_at": (evidence or {}).get("accessed_at"),
                 "screenshot": (evidence or {}).get("screenshot"),
+                "domain_age_days": (intel or {}).get("age_days"), "hosting_ip": (intel or {}).get("ip"),
+                "hosting_org": ((intel or {}).get("network") or {}).get("organisation"), "intel": intel,
                 "human_verification": review["decision"] if current else "Pending",
                 "reviewer": review["officer"] if current else "", "remarks": review["remarks"] if current else "",
             })
@@ -211,6 +220,15 @@ def capture_website(target: Target) -> dict:
     result = evidence_capture.capture(record["url"])
     with connection() as conn:
         conn.execute("INSERT INTO evidence(domain, record) VALUES (?, ?)", (target.domain, json.dumps(result)))
+    return result
+
+
+@app.post("/api/domain-intel")
+def lookup_domain(target: Target) -> dict:
+    _website(target.complaint_id, target.domain)
+    result = domainintel.collect(target.domain)
+    with connection() as conn:
+        conn.execute("INSERT INTO domain_intel(domain, record) VALUES (?, ?)", (target.domain, json.dumps(result)))
     return result
 
 

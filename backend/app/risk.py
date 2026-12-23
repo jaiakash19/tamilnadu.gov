@@ -16,7 +16,7 @@ def load_rules() -> dict:
     return json.loads(RULES_PATH.read_text(encoding="utf-8"))
 
 
-def assess(domain: str, narrative: str, correlations: list[dict], evidence: dict | None) -> dict:
+def assess(domain: str, narrative: str, correlations: list[dict], evidence: dict | None, intel: dict | None = None) -> dict:
     rules = load_rules()
     page = evidence if evidence and evidence.get("outcome") == "ok" else None
     text = page["text"] if page else ""
@@ -37,6 +37,16 @@ def assess(domain: str, narrative: str, correlations: list[dict], evidence: dict
     if domain.rsplit(".", 1)[-1] in rules["risky_tlds"]:
         reasons["risky_tld"] = domain
 
+    if intel:
+        age = intel.get("age_days")
+        if age is not None and age <= rules["recent_domain_days"]:
+            reasons["recently_registered"] = f"Registered {age} days ago"
+        if (intel.get("whois") or {}).get("privacy_protected"):
+            reasons["privacy_registration"] = "Registrant details are hidden in WHOIS"
+        cert = intel.get("certificate") or {}
+        if cert.get("valid") is False:
+            reasons["bad_certificate"] = cert.get("problem", "Certificate failed verification")
+
     if page:
         if page["final_url"].startswith("http://"):
             reasons["no_https"] = page["final_url"]
@@ -55,7 +65,8 @@ def assess(domain: str, narrative: str, correlations: list[dict], evidence: dict
             reasons["multiple_upi"] = f"{len(page['upi_ids'])} UPI IDs"
 
     # Content and payment rules only count as "applicable" if the page was read.
-    applicable = {k: v for k, v in rules["flags"].items() if page or v["group"] in ("intelligence", "domain") and k != "no_https"}
+    applicable = {k: v for k, v in rules["flags"].items() if (v["group"] in ("intelligence", "domain") and k != "no_https" or page and v["group"] in ("content", "payment") or k == "no_https" and page)
+                  and (intel or v["group"] != "infrastructure") or k in reasons}
 
     def percent(keys) -> int:
         total = sum(applicable[k]["weight"] for k in keys)

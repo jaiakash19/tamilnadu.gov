@@ -5,6 +5,9 @@
     "reported": {"group": "intelligence", "weight": 15, "label": "Previously reported, monitored or repeated in complaints"},
     "look_alike": {"group": "domain", "weight": 15, "label": "Resembles a listed domain"},
     "risky_tld": {"group": "domain", "weight": 5, "label": "Domain ending often seen in abuse"},
+    "recently_registered": {"group": "infrastructure", "weight": 15, "label": "Domain registered recently"},
+    "privacy_registration": {"group": "infrastructure", "weight": 5, "label": "Registration details hidden"},
+    "bad_certificate": {"group": "infrastructure", "weight": 10, "label": "Suspicious SSL certificate"},
     "no_https": {"group": "domain", "weight": 10, "label": "Page served without HTTPS"},
     "cross_domain_redirect": {"group": "content", "weight": 10, "label": "Redirects to a different domain"},
     "credential_form": {"group": "content", "weight": 15, "label": "Page asks for a password, OTP or card details"},
@@ -14,6 +17,7 @@
     "multiple_upi": {"group": "payment", "weight": 10, "label": "More than one UPI ID on the page"},
     "crypto_or_giftcard": {"group": "payment", "weight": 20, "label": "Asks for cryptocurrency or gift cards"}
   },
+  "recent_domain_days": 90,
   "risky_tlds": ["top", "xyz", "shop", "online", "click", "icu"],
   "patterns": {
     "unrealistic_offer": "guaranteed (returns|profit|income)|double your (money|investment)|\\d{2,}% (daily|weekly|monthly)|(9\\d)% off",
